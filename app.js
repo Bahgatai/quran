@@ -1,0 +1,511 @@
+/* قرءان.com — نسخة ٢ مطوّرة: نص من alquran.cloud، تلاوة آية-بآية من everyayah، مشغّل ثابت */
+(function () {
+  "use strict";
+  var D = window.DATA || { surahs: [], reciters: [] };
+  var SRC = window.SOURCES || {};
+  var SURAHS = D.surahs;
+  var KEY = "quran-v2";
+  var API = "https://api.alquran.cloud/v1";
+
+  /* ---------- helpers ---------- */
+  function an(v) { return String(v).replace(/[0-9]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[+d]; }); }
+  function p3(n) { return String(n).padStart(3, "0"); }
+  function fmt(t) {
+    if (!isFinite(t) || t < 0) t = 0;
+    var m = Math.floor(t / 60), s = Math.floor(t % 60);
+    return m + ":" + String(s).padStart(2, "0");
+  }
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function cleanName(n) { return String(n).replace(/^سُورَةُ\s*/, ""); }
+  function norm(s) {
+    return String(s)
+      .replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u0640\u06E7\u06E8]/g, "")
+      .replace(/[\u0622\u0623\u0625\u0671]/g, "\u0627")
+      .replace(/\u0649/g, "\u064A")
+      .replace(/\u0629/g, "\u0647")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  function surahOf(n) { return SURAHS.find(function (s) { return s.n === n; }) || SURAHS[0]; }
+
+  /* reciters that have real per-ayah audio */
+  var RECITERS = D.reciters.filter(function (r) { return SRC[r.id] && SRC[r.id].f; })
+    .map(function (r) { return { id: r.id, name: SRC[r.id].name || r.name, folder: SRC[r.id].f }; })
+    .sort(function (a, b) { return a.name.localeCompare(b.name, "ar"); });
+  function reciterOf(id) { return RECITERS.find(function (r) { return r.id === id; }) || RECITERS[0]; }
+
+  /* ---------- state ---------- */
+  var st = { surah: 36, ayah: 1, reciter: RECITERS[0].id, rate: 1, theme: "dark", size: "m", hist: [] };
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+    Object.keys(saved).forEach(function (k) { if (saved[k] !== undefined && saved[k] !== null) st[k] = saved[k]; });
+  } catch (e) {}
+  if (!SURAHS.some(function (s) { return s.n === st.surah; })) st.surah = 36;
+  if (!RECITERS.some(function (r) { return r.id === st.reciter; })) st.reciter = RECITERS[0].id;
+  if (!st.hist || !st.hist.length) st.hist = [];
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        surah: st.surah, ayah: st.ayah, reciter: st.reciter, rate: st.rate,
+        theme: st.theme, size: st.size, hist: st.hist.slice(0, 6)
+      }));
+    } catch (e) {}
+  }
+  function pushHist() {
+    st.hist = st.hist.filter(function (h) { return h.s !== st.surah; });
+    st.hist.unshift({ s: st.surah, a: st.ayah, r: st.reciter, t: Date.now() });
+    st.hist = st.hist.slice(0, 6);
+  }
+
+  /* ---------- text ---------- */
+  var mem = {};
+  function getSurah(n) {
+    if (mem[n]) return Promise.resolve(mem[n]);
+    var ck = "q3:text:" + n;
+    try {
+      var raw = localStorage.getItem(ck);
+      if (raw) { var arr0 = JSON.parse(raw); mem[n] = arr0; return Promise.resolve(arr0); }
+    } catch (e) {}
+    return fetch(API + "/surah/" + n + "/quran-uthmani")
+      .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+      .then(function (j) {
+        var arr = j.data.ayahs.map(function (a, i) {
+          return { n: a.numberInSurah || i + 1, text: a.text };
+        });
+        mem[n] = arr;
+        try { localStorage.setItem(ck, JSON.stringify(arr)); } catch (e) {}
+        return arr;
+      });
+  }
+  var AY = null;
+  function ensureAyahs() {
+    if (AY && AY.s === st.surah) return Promise.resolve(AY.a);
+    return getSurah(st.surah).then(function (a) { AY = { s: st.surah, a: a }; return a; });
+  }
+  function total() { return surahOf(st.surah).ayahs; }
+
+  var HARK = /[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/;
+  function stripBasmala(t) {
+    if (st.surah === 1 || st.surah === 9) return null;
+    var norm = t.replace(new RegExp(HARK.source, "g"), "").replace(/\u0671/g, "ا");
+    var B = "بسم الله الرحمن الرحيم";
+    if (norm.indexOf(B) !== 0) return null;
+    var cnt = 0, i = 0;
+    for (; i < t.length && cnt < B.length; i++) { if (!HARK.test(t[i])) cnt++; }
+    return { b: t.slice(0, i).trim(), rest: t.slice(i).trim() };
+  }
+
+  /* ---------- audio ---------- */
+  var audio = el("audio");
+  var wantPlay = false, pre = null, srcTok = 0;
+  function urlFor(rec, surah, ayah) { return "https://everyayah.com/data/" + rec.folder + "/" + p3(surah) + p3(ayah) + ".mp3"; }
+  function curUrl() { return urlFor(reciterOf(st.reciter), st.surah, st.ayah); }
+
+  function preload(n) {
+    if (n > total()) return;
+    try {
+      if (pre) { pre.src = ""; }
+      pre = new Audio();
+      pre.preload = "auto";
+      pre.src = urlFor(reciterOf(st.reciter), st.surah, n);
+      pre.load();
+    } catch (e) {}
+  }
+
+  function load(play) {
+    var tok = ++srcTok;
+    var u = curUrl();
+    audio.src = u;
+    audio.playbackRate = st.rate;
+    paint();
+    var onMeta = function () {
+      audio.removeEventListener("loadedmetadata", onMeta);
+      if (tok !== srcTok) return;
+      paintTime();
+      if (play || wantPlay) {
+        audio.play().catch(function () { wantPlay = false; paint(); });
+      }
+      preload(st.ayah + 1);
+    };
+    audio.addEventListener("loadedmetadata", onMeta);
+  }
+
+  function playAyah(n, play) {
+    n = Math.max(1, Math.min(total(), n));
+    st.ayah = n;
+    wantPlay = !!play;
+    AY = null;
+    ensureAyahs().then(function () {
+      load(play);
+      markAyah(true);
+      pushHist();
+      save();
+    });
+  }
+
+  audio.addEventListener("ended", function () {
+    if (st.ayah < total()) { playAyah(st.ayah + 1, true); }
+    else { wantPlay = false; paint(); toast("خلصت السورة — تقبّل الله"); }
+  });
+  audio.addEventListener("error", function () {
+    if (!audio.src) return;
+    if (st.ayah < total()) { setTimeout(function () { playAyah(st.ayah + 1, wantPlay); }, 400); }
+    else { wantPlay = false; paint(); toast("التسجيل مش متاح دلوقتي"); }
+  });
+  audio.addEventListener("play", function () { paint(); });
+  audio.addEventListener("pause", function () { paint(); });
+  audio.addEventListener("timeupdate", function () {
+    paintTime();
+    var p = progress();
+    var fill = el("pfill"), thumb = el("pthumb");
+    if (fill) fill.style.width = (p * 100).toFixed(2) + "%";
+    if (thumb) thumb.style.right = (p * 100).toFixed(2) + "%";
+  });
+
+  function progress() {
+    var d = audio.duration || 0;
+    var frac = d ? Math.min(1, audio.currentTime / d) : 0;
+    return Math.min(1, (st.ayah - 1 + frac) / total());
+  }
+
+  /* ---------- views ---------- */
+  var view = el("view"), top = el("topbar"), player = el("player");
+
+  function route() {
+    var h = (location.hash || "").replace(/^#\/?/, "");
+    if (h.indexOf("s/") === 0) return { name: "surah", n: +h.slice(2) || st.surah };
+    if (h.indexOf("reciters") === 0) return { name: "reciters" };
+    if (h.indexOf("surahs") === 0) return { name: "surahs" };
+    if (h.indexOf("search") === 0) {
+      var q = "";
+      var i = h.indexOf("?q=");
+      if (i >= 0) { try { q = decodeURIComponent(h.slice(i + 3)); } catch (e) { q = h.slice(i + 3); } }
+      return { name: "search", q: q };
+    }
+    return { name: "home" };
+  }
+  function go(h) { location.hash = h; }
+
+  function brand() { return '<a class="brand" href="#/">قرءان<i>.com</i></a>'; }
+  var ICON = {
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><path d="M5 8h14M5 16h14"/><circle cx="9.5" cy="8" r="2.2"/><circle cx="14.5" cy="16" r="2.2"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M9 5.5v13M15 5.5v13" stroke-width="2.6"/></svg>',
+    books: '<svg viewBox="0 0 24 24"><path d="M4 6.5A1.5 1.5 0 0 1 5.5 5H10v14H5.5A1.5 1.5 0 0 1 4 17.5z"/><path d="M14 5h4.5A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5H14z"/></svg>',
+    mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="10" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v3.5"/></svg>',
+    back: '<svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg>',
+    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.2l2.6 1.6"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-width="2"/></svg>'
+  };
+
+  function render() {
+    var r = route();
+    if (r.name === "surah") { st.surah = r.n; st.ayah = Math.min(st.ayah, surahOf(st.surah).ayahs); }
+    document.body.dataset.theme = st.theme;
+    document.body.dataset.size = st.size;
+    player.hidden = false;
+    if (r.name === "home") renderHome();
+    else if (r.name === "surah") renderSurah();
+    else if (r.name === "surahs") renderSurahs();
+    else if (r.name === "reciters") renderReciters();
+    else renderSearch(r.q);
+    paint();
+    paintTime();
+    window.scrollTo(0, 0);
+  }
+
+  function renderHome() {
+    var s = surahOf(st.surah), rec = reciterOf(st.reciter);
+    document.title = "قرءان.com — القرآن الكريم صوتاً ونصاً";
+    top.innerHTML = brand() +
+      '<div class="hgroup"><button class="iconbtn" data-act="search">' + ICON.search + "</button>" +
+      '<button class="iconbtn" data-act="settings">' + ICON.gear + "</button></div>";
+
+    var started = st.ayah > 1 || st.hist.length > 0;
+    var hist = st.hist.slice(0, 4).filter(function (h) { return h.s !== st.surah; });
+    view.innerHTML =
+      '<section class="resume">' +
+        '<div class="rlabel"><b>' + (started ? "كمّل من حيث وقفت" : "ابدأ التلاوة") + "</b><span>الآية " + an(st.ayah) + " من " + an(s.ayahs) + "</span></div>" +
+        '<div class="rmain"><button class="playbig" data-act="resume">' + (wantPlay ? ICON.pause : ICON.play) + "</button>" +
+          '<div style="flex:1;min-width:0"><div class="sname">' + esc(s.name) + "</div>" +
+          '<div class="smeta">' + esc(rec.name) + " · " + (s.type || "") + "</div></div></div>" +
+      "</section>" +
+      '<div class="tiles">' +
+        '<button class="tile" data-act="surahs">' + ICON.books + "<span>السور</span></button>" +
+        '<button class="tile" data-act="reciters">' + ICON.mic + "<span>القراء</span></button>" +
+        '<button class="tile" data-act="search">' + ICON.search + "<span>بحث</span></button>" +
+      "</div>" +
+      (hist.length ? '<div class="sechead"><h3>آخر ما استمعت</h3></div><div class="rows">' + hist.map(function (h) {
+        var rs = surahOf(h.s);
+        return '<button class="row" data-surah="' + h.s + '" data-ayah="' + h.a + '"><span class="rp">' + ICON.play + "</span>" +
+          '<span class="rinfo"><b>' + esc(rs.name) + "</b><span>" + esc(reciterOf(h.r).name) + " · الآية " + an(h.a) + "</span></span>" +
+          '<span class="rdur">' + an(rs.ayahs) + " آية</span></button>";
+      }).join("") + "</div>" : "") +
+      '<div class="foot">النص من alquran.cloud · التلاوات من everyayah.com<br>بلا إعلانات ولا تتبّع</div>';
+  }
+
+  function renderSurah() {
+    var s = surahOf(st.surah), rec = reciterOf(st.reciter);
+    document.title = cleanName(s.name) + " — قرءان.com";
+    top.innerHTML = '<button class="backbtn" data-act="home">' + ICON.back + "</button>" +
+      '<div class="stitle"><b>' + esc(s.name) + "</b><span>" + esc(s.type || "") + " · " + an(s.ayahs) + " آية</span></div>" +
+      '<button class="iconbtn" data-act="reciters">' + ICON.mic + "</button>";
+    view.innerHTML = '<div class="hint">اضغط أي آية تبدأ التلاوة منها</div><div class="verses" id="verses"><div class="loading"><div class="spin"></div><span>بيحمّل النص…</span></div></div>';
+
+    getSurah(st.surah).then(function (arr) {
+      AY = { s: st.surah, a: arr };
+      if (route().name !== "surah") return;
+      var basmala = null, html = arr.map(function (a, i) {
+        var t = a.text;
+        if (i === 0) { var sb = stripBasmala(t); if (sb) { basmala = sb.b; t = sb.rest; } }
+        return '<button class="ayah" data-ayah="' + a.n + '"><p>' + esc(t) + '<span class="num">' + an(a.n) + "</span></p></button>";
+      }).join("");
+      var v = el("verses");
+      if (v) { v.innerHTML = (basmala ? '<div class="basmala">' + esc(basmala) + "</div>" : "") + html; lastMark = -1; markAyah(true); }
+    }).catch(function () {
+      var v = el("verses");
+      if (v) v.innerHTML = '<div class="empty">تعذّر تحميل النص — جرّب تحديث الصفحة</div>';
+    });
+  }
+
+  var lastMark = -1;
+  function markAyah(force) {
+    var v = el("verses");
+    if (!v) return;
+    if (!force && st.ayah === lastMark) return;
+    lastMark = st.ayah;
+    var nodes = v.querySelectorAll(".ayah");
+    for (var i = 0; i < nodes.length; i++) {
+      var on = +nodes[i].getAttribute("data-ayah") === st.ayah;
+      nodes[i].classList.toggle("on", on);
+      if (on) {
+        var r = nodes[i].getBoundingClientRect();
+        if (r.top < 90 || r.bottom > window.innerHeight - 120) {
+          window.scrollTo({ top: Math.max(0, r.top + window.scrollY - window.innerHeight * 0.35), behavior: "smooth" });
+        }
+      }
+    }
+  }
+
+  var sf = { q: "" };
+  function renderSurahs() {
+    document.title = "السور — قرءان.com";
+    top.innerHTML = '<button class="backbtn" data-act="home">' + ICON.back + "</button>" +
+      '<div class="stitle"><b>السور</b><span>' + an(SURAHS.length) + " سورة</span></div><span style=\"width:34px\"></span>";
+    view.innerHTML = '<div class="searchbox">' + ICON.search + '<input id="fq" type="search" placeholder="ابحث باسم السورة أو رقمها…" value="' + esc(sf.q) + '"></div><div class="list" id="slist"></div>';
+    drawSurahs();
+    var q = el("fq");
+    if (q) q.addEventListener("input", function () { sf.q = q.value.trim(); drawSurahs(); });
+  }
+  function drawSurahs() {
+    var g = el("slist");
+    if (!g) return;
+    var q = norm(sf.q), qn = String(sf.q).replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); });
+    var list = SURAHS.filter(function (s) {
+      if (!sf.q) return true;
+      return norm(s.name).indexOf(q) >= 0 || (qn && String(s.n) === qn);
+    });
+    if (!list.length) { g.innerHTML = '<div class="empty">مفيش سورة بالاسم ده</div>'; return; }
+    g.innerHTML = list.map(function (s) {
+      return '<button class="li ' + (s.n === st.surah ? "sel" : "") + '" data-surah="' + s.n + '" data-ayah="1">' +
+        '<span class="num">' + an(s.n) + '</span>' +
+        '<span class="t"><b>' + esc(s.name) + '</b><span>' + esc(s.type || "") + " · " + an(s.ayahs) + ' آية</span></span></button>';
+    }).join("");
+  }
+
+  var rf = { q: "" };
+  function renderReciters() {
+    document.title = "القراء — قرءان.com";
+    top.innerHTML = '<button class="backbtn" data-act="home">' + ICON.back + "</button>" +
+      '<div class="stitle"><b>اختيار القارئ</b><span>' + an(RECITERS.length) + " قارئاً</span></div><span style=\"width:34px\"></span>";
+    view.innerHTML = '<div class="searchbox">' + ICON.search + '<input id="rq" type="search" placeholder="ابحث باسم القارئ…" value="' + esc(rf.q) + '"></div><div class="list" id="rlist"></div>';
+    drawReciters();
+    var q = el("rq");
+    if (q) {
+      q.addEventListener("input", function () { rf.q = q.value.trim(); drawReciters(); });
+    }
+  }
+  function drawReciters() {
+    var g = el("rlist");
+    if (!g) return;
+    var list = RECITERS.filter(function (r) { return !rf.q || norm(r.name).indexOf(norm(rf.q)) >= 0; });
+    if (!list.length) { g.innerHTML = '<div class="empty">مفيش قارئ بالاسم ده</div>'; return; }
+    g.innerHTML = list.map(function (r) {
+      return '<button class="li ' + (r.id === st.reciter ? "sel" : "") + '" data-rec="' + r.id + '">' +
+        '<span class="num">' + (r.id === st.reciter ? "✓" : "♪") + "</span>" +
+        '<span class="t"><b>' + esc(r.name) + "</b><span>تلاوة آية بآية · تظليل مع الصوت</span></span></button>";
+    }).join("");
+  }
+
+  function renderSearch(q) {
+    document.title = "بحث — قرءان.com";
+    top.innerHTML = '<button class="backbtn" data-act="home">' + ICON.back + "</button>" +
+      '<div class="stitle"><b>البحث في القرآن</b><span>ابحث بكلمة أو جزء من آية</span></div><span style="width:34px"></span>';
+    view.innerHTML = '<div class="searchbox">' + ICON.search + '<input id="sq" type="search" placeholder="مثال: الرحمن" value="' + esc(q || "") + '"></div><div id="sres"><div class="empty">اكتب كلمة وادوس Enter</div></div>';
+    var inp = el("sq");
+    if (inp) {
+      inp.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { var v = inp.value.trim(); if (v) go("search?q=" + encodeURIComponent(v)); }
+      });
+      if (!q) inp.focus();
+    }
+    if (!q) return;
+    var box = el("sres");
+    box.innerHTML = '<div class="loading"><div class="spin"></div><span>بيدوّر…</span></div>';
+    fetch(API + "/search/" + encodeURIComponent(q) + "/all/quran-simple")
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var m = (j.data && j.data.matches) || [];
+        if (!m.length) { box.innerHTML = '<div class="empty">مفيش نتائج لـ«' + esc(q) + "»</div>"; return; }
+        box.innerHTML = '<div class="sechead"><h3>' + an(j.data.count || m.length) + " نتيجة</h3></div>" +
+          '<div class="list">' + m.slice(0, 40).map(function (x) {
+            var sn = x.surah ? x.surah.number : 0, sa = x.numberInSurah || 0;
+            return '<button class="li" data-goto="' + sn + '" data-ayah="' + sa + '">' +
+              '<span class="num">' + an(sn) + ":" + an(sa) + "</span>" +
+              '<span class="t"><b>' + esc(x.text.slice(0, 90)) + "</b><span>" + esc(x.surah ? x.surah.name : "") + "</span></span></button>";
+          }).join("") + "</div>";
+      })
+      .catch(function () { box.innerHTML = '<div class="empty">تعذّر البحث دلوقتي — جرّب تاني</div>'; });
+  }
+
+  /* ---------- player paint ---------- */
+  function paint() {
+    var s = surahOf(st.surah), rec = reciterOf(st.reciter);
+    var playing = !audio.paused && !audio.ended;
+    el("psurah").textContent = cleanName(s.name) + " · " + rec.name;
+    el("pmeta").textContent = "الآية " + an(st.ayah) + " من " + an(s.ayahs);
+    el("bPlay").innerHTML = playing ? ICON.pause : ICON.play;
+    el("bPlay").setAttribute("aria-label", playing ? "إيقاف" : "تشغيل");
+    el("bRate").textContent = (st.rate === 1 ? "1" : String(st.rate)) + "×";
+    var rb = document.querySelector('[data-act="resume"]');
+    if (rb) rb.innerHTML = playing ? ICON.pause : ICON.play;
+    document.querySelectorAll('[data-rec]').forEach(function (b) {
+      var on = +b.getAttribute("data-rec") === st.reciter;
+      b.classList.toggle("sel", on);
+      var n = b.querySelector(".num");
+      if (n) n.textContent = on ? "✓" : "♪";
+    });
+  }
+  function paintTime() {
+    var t = el("ptime");
+    if (!t) return;
+    var d = audio.duration || 0;
+    t.textContent = fmt(audio.currentTime) + " / " + (d ? fmt(d) : "0:00");
+  }
+
+  /* ---------- toast ---------- */
+  var tt;
+  function toast(m) {
+    var e = el("toast");
+    if (!e) return;
+    e.textContent = m;
+    e.classList.add("show");
+    clearTimeout(tt);
+    tt = setTimeout(function () { e.classList.remove("show"); }, 2600);
+  }
+
+  /* ---------- settings sheet ---------- */
+  function openSheet() {
+    var sh = el("sheet");
+    sh.hidden = false;
+    document.querySelectorAll("#segTheme button").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-theme-set") === st.theme);
+    });
+    document.querySelectorAll("#segSize button").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-size") === st.size);
+    });
+  }
+  function closeSheet() { el("sheet").hidden = true; }
+
+  /* ---------- events ---------- */
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-act],[data-surah],[data-rec],[data-ayah],[data-goto],[data-theme-set],[data-size]");
+    if (!t) return;
+    var act = t.getAttribute("data-act");
+    if (act === "toggle" || act === "resume") {
+      if (audio.paused) {
+        if (!audio.src || audio.src.indexOf("/" + p3(st.surah)) < 0) playAyah(st.ayah, true);
+        else { wantPlay = true; audio.play().catch(function () { wantPlay = false; paint(); }); }
+      } else { wantPlay = false; audio.pause(); }
+      return;
+    }
+    if (act === "home") return go("");
+    if (act === "surahs") return go("surahs");
+    if (act === "reciters") return go("reciters");
+    if (act === "search") return go("search");
+    if (act === "settings") return openSheet();
+    if (t.hasAttribute("data-rec")) {
+      st.reciter = +t.getAttribute("data-rec");
+      save(); paint();
+      var was = !audio.paused;
+      if (audio.src) { playAyah(st.ayah, was); }
+      toast("القارئ: " + reciterOf(st.reciter).name);
+      return;
+    }
+    if (t.hasAttribute("data-surah")) {
+      var sn = +t.getAttribute("data-surah"), sa = +(t.getAttribute("data-ayah") || 1);
+      st.ayah = sa;
+      go("s/" + sn);
+      playAyah(sa, true);
+      return;
+    }
+    if (t.hasAttribute("data-goto")) {
+      var gs = +t.getAttribute("data-goto"), ga = +t.getAttribute("data-ayah");
+      st.ayah = ga;
+      go("s/" + gs);
+      playAyah(ga, true);
+      return;
+    }
+    if (t.hasAttribute("data-ayah") && t.classList.contains("ayah")) {
+      playAyah(+t.getAttribute("data-ayah"), true);
+      return;
+    }
+    if (t.hasAttribute("data-theme-set")) {
+      st.theme = t.getAttribute("data-theme-set"); save(); openSheet(); document.body.dataset.theme = st.theme; return;
+    }
+    if (t.hasAttribute("data-size")) {
+      st.size = t.getAttribute("data-size"); save(); openSheet(); document.body.dataset.size = st.size; return;
+    }
+  });
+
+  el("bPlay").addEventListener("click", function () {
+    if (audio.paused) {
+      if (!audio.src) playAyah(st.ayah, true);
+      else { wantPlay = true; audio.play().catch(function () { wantPlay = false; paint(); }); }
+    } else { wantPlay = false; audio.pause(); }
+  });
+  el("bBack").addEventListener("click", function () {
+    if (!audio.src) return playAyah(st.ayah, true);
+    audio.currentTime = Math.max(0, audio.currentTime - 10);
+  });
+  el("bFwd").addEventListener("click", function () {
+    if (!audio.src) return playAyah(st.ayah, true);
+    if (audio.duration && audio.currentTime + 10 >= audio.duration - 0.3) playAyah(st.ayah + 1, true);
+    else audio.currentTime = Math.min((audio.duration || 0) - 0.2, audio.currentTime + 10);
+  });
+  el("bRate").addEventListener("click", function () {
+    var rates = [1, 1.25, 1.5, 0.75];
+    var i = rates.indexOf(st.rate);
+    st.rate = rates[(i + 1) % rates.length];
+    audio.playbackRate = st.rate;
+    save(); paint();
+  });
+  el("pline").addEventListener("click", function (e) {
+    var r = el("pline").getBoundingClientRect();
+    var frac = 1 - Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    var n = Math.max(1, Math.min(total(), Math.round(frac * total()) || 1));
+    playAyah(n, !audio.paused);
+  });
+  el("bSheetClose").addEventListener("click", closeSheet);
+  el("sheet").addEventListener("click", function (e) { if (e.target === el("sheet")) closeSheet(); });
+  el("bPickReciter").addEventListener("click", function () { closeSheet(); go("reciters"); });
+  window.addEventListener("hashchange", render);
+
+  /* ---------- init ---------- */
+  document.body.dataset.theme = st.theme;
+  document.body.dataset.size = st.size;
+  if (!location.hash) location.hash = "#/";
+  render();
+})();
