@@ -28,9 +28,9 @@
       <span class="ptime" id="ptime" dir="ltr">0:00 / 0:00</span>
     </div>
     <div class="pctl">
-      <button class="pbtn" id="bBack" aria-label="رجوع ١٠ ثوان" title="−١٠ ث"><svg viewBox="0 0 24 24"><path d="M11 5.5v13l-7-6.5z" fill="currentColor" stroke="none"/><path d="M20 5.5v13l-7-6.5z" fill="currentColor" stroke="none"/></svg></button>
+      <button class="pbtn p10" id="bBack" aria-label="رجوع ١٠ ثوان" title="−١٠ ث"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 2.6 5.9"/><path d="M4 7v5h5"/></svg><em>10</em></button>
       <button class="pplay" id="bPlay" aria-label="تشغيل"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg></button>
-      <button class="pbtn" id="bFwd" aria-label="تقديم ١٠ ثوان" title="+١٠ ث"><svg viewBox="0 0 24 24"><path d="M13 5.5v13l7-6.5z" fill="currentColor" stroke="none"/><path d="M4 5.5v13l7-6.5z" fill="currentColor" stroke="none"/></svg></button>
+      <button class="pbtn p10" id="bFwd" aria-label="تقديم ١٠ ثوان" title="+١٠ ث"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 0-2.6 5.9"/><path d="M20 7v5h-5"/></svg><em>10</em></button>
       <button class="prate" id="bRate" aria-label="سرعة التلاوة">1×</button>
     </div>
   </div>
@@ -50,5 +50,16 @@
 <script src="data.js"></script>
 <script src="sources.js"></script>
 <script src="app.js"></script>
+<script>
+/* إصلاح مؤقت: لوحة الإعدادات كانت بتفتح مع التشغيل */
+document.addEventListener("click", function (e) {
+  var t = e.target;
+  if (!t || !t.closest) return;
+  if (t.closest("#bPlay,#bBack,#bFwd,[data-act='resume'],.ayah")) {
+    var sh = document.getElementById("sheet");
+    if (sh) sh.hidden = true;
+  }
+}, false);
+</script>
 </body>
 </html>
