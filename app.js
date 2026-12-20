@@ -505,6 +505,16 @@
   el("bPickReciter").addEventListener("click", function () { closeSheet(); go("reciters"); });
   window.addEventListener("hashchange", render);
 
+  /* إغلاق لوحة الإعدادات مع أي تفاعل مع المشغّل أو الآيات */
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest("#bPlay,#bBack,#bFwd,#bRate,[data-act='resume'],.ayah,[data-surah],[data-goto]")) {
+      var sh = el("sheet");
+      if (sh) sh.hidden = true;
+    }
+  }, false);
+
   /* ---------- init ---------- */
   document.body.dataset.theme = st.theme;
   document.body.dataset.size = st.size;
