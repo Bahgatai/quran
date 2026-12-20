@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>قرءان.com — القرآن الكريم صوتاً ونصاً</title>
+<meta name="theme-color" content="#0c1712">
+<meta name="description" content="استمع للقرآن الكريم بصوت خمسة وثلاثين قارئاً مع تظليل الآية أثناء التلاوة، واقرأ النص كاملاً. بلا إعلانات ولا تتبّع.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Amiri+Quran&family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-theme="dark">
+<div class="app">
+  <header class="top" id="topbar"></header>
+  <main id="view"></main>
+</div>
+
+<audio id="audio" preload="metadata"></audio>
+
+<section class="player" id="player" hidden aria-label="المشغّل">
+  <div class="pline" id="pline" role="slider" aria-label="موضع التلاوة"><i id="pfill"></i><u id="pthumb"></u></div>
+  <div class="prow">
+    <div class="pinfo">
+      <b id="psurah">—</b>
+      <span id="pmeta">—</span>
+      <span class="ptime" id="ptime" dir="ltr">0:00 / 0:00</span>
+    </div>
+    <div class="pctl">
+      <button class="pbtn p10" id="bBack" aria-label="رجوع ١٠ ثوان" title="−١٠ ث"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 2.6 5.9"/><path d="M4 7v5h5"/></svg><em>10</em></button>
+      <button class="pplay" id="bPlay" aria-label="تشغيل"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg></button>
+      <button class="pbtn p10" id="bFwd" aria-label="تقديم ١٠ ثوان" title="+١٠ ث"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 0-2.6 5.9"/><path d="M20 7v5h-5"/></svg><em>10</em></button>
+      <button class="prate" id="bRate" aria-label="سرعة التلاوة">1×</button>
+    </div>
+  </div>
+</section>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheetbox">
+    <div class="sheethead"><b>الإعدادات</b><button class="iconbtn" id="bSheetClose" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-width="2"/></svg></button></div>
+    <div class="setrow"><span>الخلفية</span><div class="seg" id="segTheme"><button data-theme-set="dark">داكنة</button><button data-theme-set="paper">ورقية</button></div></div>
+    <div class="setrow"><span>حجم الخط</span><div class="seg" id="segSize"><button data-size="s">صغير</button><button data-size="m">متوسط</button><button data-size="l">كبير</button></div></div>
+    <div class="setrow"><span>القارئ</span><button class="linkbtn" id="bPickReciter">تغيير</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script src="sources.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+/* قرءان.com — تصميم بسيط: أخضر غامق + ذهبي، خلفية واحدة، بلا زخرفة */
+:root{
+  --gold:#c9a227;
+  --gold-soft:rgba(201,162,39,.14);
+  --gold-line:rgba(201,162,39,.28);
+  --bg:#0c1712;
+  --bg2:#0a120e;
+  --card:#111f18;
+  --card2:#0f1b15;
+  --line:rgba(255,255,255,.07);
+  --fg:#f3f1e9;
+  --mfg:#9aa89f;
+  --on:rgba(201,162,39,.10);
+  --radius:14px;
+  --ayah-size:24px;
+  --max:760px;
+}
+body[data-theme="paper"]{
+  --bg:#f7f4ec;--bg2:#efeade;--card:#fffdf7;--card2:#fbf8f0;
+  --line:rgba(12,40,28,.10);--fg:#17251d;--mfg:#5d6b62;--on:rgba(201,162,39,.14);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--fg);
+  font-family:'Tajawal',system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  padding-bottom:104px;
+}
+body[data-size="s"]{--ayah-size:21px}
+body[data-size="l"]{--ayah-size:28px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.app{width:min(100%,var(--max));margin:0 auto;min-height:100dvh}
+
+/* ---------- header ---------- */
+.top{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;
+  gap:10px;padding:12px 16px;background:color-mix(in oklab,var(--bg) 92%,transparent);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:baseline;gap:2px;font-family:'Amiri',serif;font-size:23px;font-weight:700;color:var(--gold)}
+.brand i{font-style:normal;font-family:'Tajawal',sans-serif;font-size:11px;color:var(--mfg);direction:ltr}
+.hgroup{display:flex;align-items:center;gap:8px}
+.iconbtn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--fg);opacity:.9}
+.iconbtn:hover{border-color:var(--gold-line);color:var(--gold)}
+.stitle{flex:1;min-width:0;text-align:center}
+.stitle b{display:block;font-family:'Amiri',serif;font-size:17px;font-weight:700;color:var(--gold)}
+.stitle span{display:block;font-size:11px;color:var(--mfg);margin-top:2px}
+.backbtn{width:34px;height:34px;display:grid;place-items:center;color:var(--mfg)}
+
+/* ---------- home ---------- */
+.resume{margin:14px 16px 0;padding:16px;border-radius:var(--radius);background:var(--card);border:1px solid var(--line)}
+.rlabel{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--mfg)}
+.rlabel b{color:var(--gold);font-weight:600}
+.rmain{display:flex;align-items:center;gap:14px;margin-top:12px}
+.playbig{width:56px;height:56px;flex:0 0 56px;border-radius:50%;background:var(--gold);color:#0c1712;display:grid;place-items:center}
+.playbig svg{width:20px;height:20px;margin-right:-2px}
+.sname{font-family:'Amiri Quran','Amiri',serif;font-size:26px;line-height:1.5}
+.smeta{font-size:12px;color:var(--mfg);margin-top:2px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 16px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 8px;display:grid;gap:7px;justify-items:center;font-size:12px;color:var(--fg)}
+.tile svg{color:var(--gold);width:19px;height:19px}
+.sechead{display:flex;align-items:center;justify-content:space-between;margin:20px 16px 8px}
+.sechead h3{margin:0;font-size:14px;font-weight:700}
+.sechead span{font-size:11.5px;color:var(--mfg)}
+.rows{margin:0 16px;display:grid;gap:8px}
+.row{display:flex;align-items:center;gap:11px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;text-align:right}
+.row .rp{width:30px;height:30px;flex:0 0 30px;border-radius:50%;background:var(--gold-soft);color:var(--gold);display:grid;place-items:center}
+.row .rp svg{width:11px;height:11px}
+.rinfo{flex:1;min-width:0}
+.rinfo b{display:block;font-family:'Amiri',serif;font-size:15px}
+.rinfo span{display:block;font-size:11px;color:var(--mfg);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rdur{font-size:11px;color:var(--mfg)}
+.foot{margin:22px 16px 10px;font-size:11px;color:var(--mfg);text-align:center;line-height:1.9}
+
+/* ---------- search + lists ---------- */
+.searchbox{display:flex;align-items:center;gap:9px;margin:14px 16px 6px;height:44px;padding:0 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.searchbox svg{color:var(--mfg);flex:0 0 18px}
+.searchbox input{flex:1;background:none;border:0;outline:0;color:var(--fg);font-family:'Tajawal',sans-serif;font-size:14px}
+.list{margin:8px 16px;display:grid;gap:8px}
+.li{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);width:100%;text-align:right}
+.li.sel{border-color:var(--gold-line);background:var(--on)}
+.li .num{width:30px;height:30px;flex:0 0 30px;border-radius:8px;display:grid;place-items:center;font-size:12px;color:var(--gold);background:var(--gold-soft);font-variant-numeric:tabular-nums}
+.li .t{flex:1;min-width:0}
+.li .t b{display:block;font-family:'Amiri',serif;font-size:16px;font-weight:700}
+.li .t span{display:block;font-size:11px;color:var(--mfg);margin-top:2px}
+.li .m{font-size:11px;color:var(--mfg)}
+.empty{margin:40px 16px;text-align:center;color:var(--mfg);font-size:13px;line-height:1.9}
+
+/* ---------- surah reader ---------- */
+.verses{padding:6px 12px 0}
+.basmala{text-align:center;font-family:'Amiri Quran','Amiri',serif;font-size:23px;color:var(--gold);padding:14px 0 6px}
+.ayah{display:block;width:100%;text-align:center;padding:12px 12px 12px 14px;border-radius:12px;margin-bottom:6px;border:1px solid transparent;transition:background .18s,border-color .18s;position:relative}
+.ayah p{font-family:'Amiri Quran','Amiri',serif;font-size:var(--ayah-size);line-height:2.1;color:var(--fg);margin:0}
+.ayah .num{display:inline-grid;place-items:center;min-width:26px;height:26px;margin:0 6px;border-radius:50%;border:1px solid var(--gold-line);color:var(--gold);font-family:'Tajawal',sans-serif;font-size:11px;vertical-align:middle}
+.ayah.on{background:var(--on);border-color:var(--gold-line)}
+.ayah.on p{color:var(--fg)}
+.ayah.on .num{background:var(--gold);color:#0c1712;border-color:transparent}
+.hint{margin:12px 16px 4px;font-size:11px;color:var(--mfg);text-align:center}
+.loading{margin:60px 0;display:grid;justify-items:center;gap:12px;color:var(--mfg);font-size:13px}
+.spin{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--gold);animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ---------- player ---------- */
+.player{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;
+  background:var(--bg2);border-top:1px solid var(--gold-line);
+  padding:0 0 env(safe-area-inset-bottom,0);
+}
+.player[hidden]{display:none}
+.pline{position:relative;height:3px;background:rgba(255,255,255,.08);cursor:pointer}
+body[data-theme="paper"] .pline{background:rgba(12,40,28,.10)}
+.pline i{position:absolute;top:0;bottom:0;right:0;width:0;background:var(--gold);border-radius:2px}
+.pline u{position:absolute;top:50%;right:0;width:9px;height:9px;border-radius:50%;background:var(--gold);transform:translate(50%,-50%);box-shadow:0 0 0 3px color-mix(in oklab,var(--bg2) 70%,transparent)}
+.prow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px 12px;width:min(100%,var(--max));margin:0 auto}
+.pinfo{min-width:0;flex:1}
+.pinfo b{display:block;font-family:'Amiri',serif;font-size:15px;font-weight:700;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinfo span{display:block;font-size:11px;color:var(--mfg);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinfo .ptime{font-variant-numeric:tabular-nums;color:var(--gold);margin-top:3px}
+.pctl{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.pbtn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--fg);opacity:.85}
+.pbtn svg{width:16px;height:16px}
+.pbtn:hover{color:var(--gold)}
+.pplay{width:46px;height:46px;border-radius:50%;background:var(--gold);color:#0c1712;display:grid;place-items:center}
+.pplay svg{width:19px;height:19px;margin-right:-2px}
+.pbtn.p10{position:relative;width:40px;height:40px}
+.pbtn.p10 svg{width:22px;height:22px;opacity:.9}
+.pbtn.p10 em{position:absolute;font-style:normal;font-size:8.5px;font-weight:700;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--gold)}
+.prate{min-width:44px;height:30px;border-radius:15px;border:1px solid var(--line);color:var(--mfg);font-size:11.5px;font-variant-numeric:tabular-nums}
+.prate:hover{color:var(--gold);border-color:var(--gold-line)}
+
+/* ---------- sheet ---------- */
+.sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheetbox{width:min(100%,var(--max));background:var(--card);border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0));border-top:1px solid var(--gold-line)}
+.sheethead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.sheethead b{font-size:15px}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line);font-size:13px;color:var(--mfg)}
+.seg{display:flex;gap:4px;background:var(--bg2);border-radius:10px;padding:3px}
+.seg button{padding:6px 12px;border-radius:8px;font-size:12px;color:var(--mfg)}
+.seg button.on{background:var(--gold-soft);color:var(--gold)}
+.linkbtn{color:var(--gold);font-size:12.5px}
+
+/* ---------- toast ---------- */
+.toast{position:fixed;bottom:120px;left:50%;transform:translateX(-50%) translateY(10px);z-index:70;background:var(--card);border:1px solid var(--gold-line);color:var(--fg);font-size:12.5px;padding:9px 16px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:80vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media (max-width:420px){
+  .tiles{grid-template-columns:repeat(3,1fr)}
+  .prow{padding:9px 12px 11px;gap:8px}
+  .pinfo b{font-size:13.5px}
+  .pplay{width:42px;height:42px}
+  .pbtn{width:32px;height:32px}
+}
