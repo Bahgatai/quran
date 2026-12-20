@@ -132,6 +132,7 @@
   }
 
   function playAyah(n, play) {
+    var sh = el("sheet"); if (sh) sh.hidden = true;
     n = Math.max(1, Math.min(total(), n));
     st.ayah = n;
     wantPlay = !!play;
@@ -206,6 +207,7 @@
     document.body.dataset.theme = st.theme;
     document.body.dataset.size = st.size;
     player.hidden = false;
+    var sh = el("sheet"); if (sh) sh.hidden = true;
     if (r.name === "home") renderHome();
     else if (r.name === "surah") renderSurah();
     else if (r.name === "surahs") renderSurahs();
