@@ -50,16 +50,5 @@
 <script src="data.js"></script>
 <script src="sources.js"></script>
 <script src="app.js"></script>
-<script>
-/* إصلاح مؤقت: لوحة الإعدادات كانت بتفتح مع التشغيل */
-document.addEventListener("click", function (e) {
-  var t = e.target;
-  if (!t || !t.closest) return;
-  if (t.closest("#bPlay,#bBack,#bFwd,[data-act='resume'],.ayah")) {
-    var sh = document.getElementById("sheet");
-    if (sh) sh.hidden = true;
-  }
-}, false);
-</script>
 </body>
 </html>
