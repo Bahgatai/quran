@@ -318,12 +318,16 @@
     if (!v) return;
     getTafseer(st.surah).then(function (m) {
       var nodes = v.querySelectorAll(".ayah");
+      var prev = "";
       for (var i = 0; i < nodes.length; i++) {
         var n = +nodes[i].getAttribute("data-ayah");
         var t = nodes[i].querySelector(".taf");
         if (!t) continue;
-        if (st.taf && m[n]) { t.textContent = m[n]; t.hidden = false; }
-        else { t.hidden = true; t.textContent = ""; }
+        var txt = m[n] || "";
+        // التفسير الميسر بيكرر نفس الشرح على آيات متتالية — نعرضه مرة واحدة
+        if (txt && txt === prev) { t.hidden = true; t.textContent = ""; continue; }
+        if (st.taf && txt) { t.textContent = txt; t.hidden = false; prev = txt; }
+        else { t.hidden = true; t.textContent = ""; if (txt) prev = txt; }
       }
     }).catch(function () { toast("تعذّر تحميل التفسير"); });
   }
