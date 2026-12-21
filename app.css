@@ -153,6 +153,13 @@ body[data-theme="paper"] .pline{background:rgba(12,40,28,.10)}
 .seg button.on{background:var(--gold-soft);color:var(--gold)}
 .linkbtn{color:var(--gold);font-size:12.5px}
 
+.ayah.marked{box-shadow:inset 3px 0 0 var(--gold)}
+.ayah.marked .num{border-color:var(--gold);color:var(--gold)}
+#noteText{width:100%;margin-top:6px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--fg);font-family:'Tajawal',sans-serif;font-size:14px;resize:vertical;outline:0}
+#noteText:focus{border-color:var(--gold-line)}
+.noterow{display:flex;gap:8px;margin-top:12px}
+.btn-gold{flex:1;padding:11px 16px;border-radius:12px;background:var(--gold);color:#0c1712;font-size:13px;font-weight:700}
+.btn-ghost{padding:11px 16px;border-radius:12px;border:1px solid var(--line);color:var(--mfg);font-size:13px}
 /* ---------- toast ---------- */
 .toast{position:fixed;bottom:120px;left:50%;transform:translateX(-50%) translateY(10px);z-index:70;background:var(--card);border:1px solid var(--gold-line);color:var(--fg);font-size:12.5px;padding:9px 16px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:80vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
