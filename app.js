@@ -36,7 +36,7 @@
   function reciterOf(id) { return RECITERS.find(function (r) { return r.id === id; }) || RECITERS[0]; }
 
   /* ---------- state ---------- */
-  var st = { surah: 36, ayah: 1, reciter: RECITERS[0].id, rate: 1, theme: "dark", size: "m", hist: [] };
+  var st = { surah: 36, ayah: 1, reciter: RECITERS[0].id, rate: 1, theme: "dark", size: "m", taf: false, hist: [] };
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || "{}");
     Object.keys(saved).forEach(function (k) { if (saved[k] !== undefined && saved[k] !== null) st[k] = saved[k]; });
@@ -48,7 +48,7 @@
     try {
       localStorage.setItem(KEY, JSON.stringify({
         surah: st.surah, ayah: st.ayah, reciter: st.reciter, rate: st.rate,
-        theme: st.theme, size: st.size, hist: st.hist.slice(0, 6)
+        theme: st.theme, size: st.size, taf: !!st.taf, hist: st.hist.slice(0, 6)
       }));
     } catch (e) {}
   }
@@ -78,6 +78,19 @@
         return arr;
       });
   }
+  var tafMem = {};
+  function getTafseer(n) {
+    if (tafMem[n]) return Promise.resolve(tafMem[n]);
+    return fetch(API + "/surah/" + n + "/ar.muyassar")
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var m = {};
+        (j.data.ayahs || []).forEach(function (a, i) { m[a.numberInSurah || i + 1] = a.text; });
+        tafMem[n] = m;
+        return m;
+      });
+  }
+
   var AY = null;
   function ensureAyahs() {
     if (AY && AY.s === st.surah) return Promise.resolve(AY.a);
@@ -198,7 +211,9 @@
     mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="10" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v3.5"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg>',
     clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.2l2.6 1.6"/></svg>',
-    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-width="2"/></svg>'
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-width="2"/></svg>',
+    trans: '<svg viewBox="0 0 24 24"><path d="M4 6h9M8.5 6v1.5c0 3-2 5.5-4.5 6.5"/><path d="M6 10.5c1.2 2 3 3.4 5 4"/><path d="M13 19l3.6-8L20 19M14.4 16.2h4.2"/></svg>',
+    share: '<svg viewBox="0 0 24 24"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg>'
   };
 
   function render() {
@@ -218,6 +233,15 @@
     window.scrollTo(0, 0);
   }
 
+  function suggest() {
+    var d = new Date().getDay();
+    var h = new Date().getHours();
+    if (d === 5) return { n: 18, why: "سُنّة يوم الجمعة" };
+    if (h >= 20 || h < 5) return { n: 67, why: "تُقرأ قبل النوم" };
+    if (h < 11) return { n: 36, why: "بداية اليوم" };
+    return { n: 55, why: "عروس القرآن" };
+  }
+
   function renderHome() {
     var s = surahOf(st.surah), rec = reciterOf(st.reciter);
     document.title = "قرءان.com — القرآن الكريم صوتاً ونصاً";
@@ -227,18 +251,24 @@
 
     var started = st.ayah > 1 || st.hist.length > 0;
     var hist = st.hist.slice(0, 4).filter(function (h) { return h.s !== st.surah; });
+    var sg = suggest(), sgS = surahOf(sg.n);
+
     view.innerHTML =
       '<section class="resume">' +
         '<div class="rlabel"><b>' + (started ? "كمّل من حيث وقفت" : "ابدأ التلاوة") + "</b><span>الآية " + an(st.ayah) + " من " + an(s.ayahs) + "</span></div>" +
         '<div class="rmain"><button class="playbig" data-act="resume">' + (wantPlay ? ICON.pause : ICON.play) + "</button>" +
           '<div style="flex:1;min-width:0"><div class="sname">' + esc(s.name) + "</div>" +
-          '<div class="smeta">' + esc(rec.name) + " · " + (s.type || "") + "</div></div></div>" +
+          '<div class="smeta">' + esc(rec.name) + " · " + esc(s.type || "") + "</div></div></div>" +
       "</section>" +
       '<div class="tiles">' +
         '<button class="tile" data-act="surahs">' + ICON.books + "<span>السور</span></button>" +
         '<button class="tile" data-act="reciters">' + ICON.mic + "<span>القراء</span></button>" +
         '<button class="tile" data-act="search">' + ICON.search + "<span>بحث</span></button>" +
       "</div>" +
+      '<div class="sechead"><h3>اقتراح النهارده</h3><span>' + esc(sg.why) + "</span></div>" +
+      '<div class="rows"><button class="row" data-surah="' + sg.n + '" data-ayah="1"><span class="rp">' + ICON.play + "</span>" +
+        '<span class="rinfo"><b>' + esc(sgS.name) + "</b><span>" + an(sgS.ayahs) + " آية · " + esc(sgS.type || "") + "</span></span>" +
+        '<span class="rdur">استمع</span></button></div>' +
       (hist.length ? '<div class="sechead"><h3>آخر ما استمعت</h3></div><div class="rows">' + hist.map(function (h) {
         var rs = surahOf(h.s);
         return '<button class="row" data-surah="' + h.s + '" data-ayah="' + h.a + '"><span class="rp">' + ICON.play + "</span>" +
@@ -253,7 +283,9 @@
     document.title = cleanName(s.name) + " — قرءان.com";
     top.innerHTML = '<button class="backbtn" data-act="home">' + ICON.back + "</button>" +
       '<div class="stitle"><b>' + esc(s.name) + "</b><span>" + esc(s.type || "") + " · " + an(s.ayahs) + " آية</span></div>" +
-      '<button class="iconbtn" data-act="reciters">' + ICON.mic + "</button>";
+      '<div class="hgroup"><button class="iconbtn ' + (st.taf ? "on" : "") + '" data-act="taf" aria-label="التفسير">' + ICON.trans + "</button>" +
+      '<button class="iconbtn" data-act="share" aria-label="مشاركة الآية كصورة">' + ICON.share + "</button>" +
+      '<button class="iconbtn" data-act="reciters" aria-label="القارئ">' + ICON.mic + "</button></div>";
     view.innerHTML = '<div class="hint">اضغط أي آية تبدأ التلاوة منها</div><div class="verses" id="verses"><div class="loading"><div class="spin"></div><span>بيحمّل النص…</span></div></div>';
 
     getSurah(st.surah).then(function (arr) {
@@ -262,14 +294,94 @@
       var basmala = null, html = arr.map(function (a, i) {
         var t = a.text;
         if (i === 0) { var sb = stripBasmala(t); if (sb) { basmala = sb.b; t = sb.rest; } }
-        return '<button class="ayah" data-ayah="' + a.n + '"><p>' + esc(t) + '<span class="num">' + an(a.n) + "</span></p></button>";
+        return '<button class="ayah" data-ayah="' + a.n + '"><p>' + esc(t) + '<span class="num">' + an(a.n) + "</span></p>" +
+          '<span class="taf" hidden></span></button>';
       }).join("");
       var v = el("verses");
       if (v) { v.innerHTML = (basmala ? '<div class="basmala">' + esc(basmala) + "</div>" : "") + html; lastMark = -1; markAyah(true); }
+      if (st.taf) paintTaf();
     }).catch(function () {
       var v = el("verses");
       if (v) v.innerHTML = '<div class="empty">تعذّر تحميل النص — جرّب تحديث الصفحة</div>';
     });
+  }
+
+  function paintTaf() {
+    var v = el("verses");
+    if (!v) return;
+    getTafseer(st.surah).then(function (m) {
+      var nodes = v.querySelectorAll(".ayah");
+      for (var i = 0; i < nodes.length; i++) {
+        var n = +nodes[i].getAttribute("data-ayah");
+        var t = nodes[i].querySelector(".taf");
+        if (!t) continue;
+        if (st.taf && m[n]) { t.textContent = m[n]; t.hidden = false; }
+        else { t.hidden = true; t.textContent = ""; }
+      }
+    }).catch(function () { toast("تعذّر تحميل التفسير"); });
+  }
+
+  function wrap(ctx, text, maxW) {
+    var words = text.split(" "), lines = [], line = "";
+    for (var i = 0; i < words.length; i++) {
+      var t = line ? line + " " + words[i] : words[i];
+      if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = words[i]; }
+      else line = t;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function shareAyah() {
+    var s = surahOf(st.surah), num = st.ayah;
+    ensureAyahs().then(function (arr) {
+      var a = arr[num - 1];
+      if (!a) return;
+      var text = a.text;
+      var sb = stripBasmala(text);
+      if (sb) text = sb.rest;
+      return document.fonts.ready.then(function () {
+        var W = 1080, H = 1350;
+        var c = document.createElement("canvas");
+        c.width = W; c.height = H;
+        var x = c.getContext("2d");
+        x.fillStyle = "#f7f4ec"; x.fillRect(0, 0, W, H);
+        x.strokeStyle = "#c9a227"; x.lineWidth = 5; x.strokeRect(46, 46, W - 92, H - 92);
+        x.strokeStyle = "rgba(201,162,39,.35)"; x.lineWidth = 1; x.strokeRect(64, 64, W - 128, H - 128);
+        x.direction = "rtl"; x.textAlign = "center";
+        var size = 54, lh = 104, lines;
+        for (;;) {
+          x.font = size + "px 'Amiri Quran','Amiri',serif";
+          lines = wrap(x, text, W - 220);
+          if (lines.length * lh <= 780 || size <= 30) break;
+          size -= 4; lh = size * 1.9;
+        }
+        var top = 150 + Math.max(0, (760 - lines.length * lh) / 2);
+        x.fillStyle = "#12251b";
+        for (var i = 0; i < lines.length; i++) x.fillText(lines[i], W / 2, top + i * lh);
+        x.fillStyle = "#c9a227";
+        x.font = "500 40px 'Amiri','Tajawal',serif";
+        x.fillText("سورة " + cleanName(s.name) + " · الآية " + an(num), W / 2, H - 220);
+        x.fillStyle = "#7d8a80";
+        x.font = "500 30px 'Tajawal',sans-serif";
+        x.fillText("قرءان.com", W / 2, H - 140);
+        c.toBlob(function (blob) {
+          if (!blob) { toast("تعذّر إنشاء الصورة"); return; }
+          var file = null;
+          try { file = new File([blob], "ayah.png", { type: "image/png" }); } catch (e) {}
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: cleanName(s.name) }).catch(function () {});
+            return;
+          }
+          var u = URL.createObjectURL(blob);
+          var link = document.createElement("a");
+          link.href = u; link.download = "quran-" + st.surah + "-" + num + ".png";
+          document.body.appendChild(link); link.click(); link.remove();
+          setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+          toast("الصورة اتحفظت");
+        }, "image/png");
+      });
+    }).catch(function () { toast("تعذّر تحضير الصورة"); });
   }
 
   var lastMark = -1;
@@ -438,6 +550,8 @@
     if (act === "reciters") return go("reciters");
     if (act === "search") return go("search");
     if (act === "settings") return openSheet();
+    if (act === "taf") { st.taf = !st.taf; save(); render(); if (st.taf) toast("التفسير الميسر"); return; }
+    if (act === "share") return shareAyah();
     if (t.hasAttribute("data-rec")) {
       st.reciter = +t.getAttribute("data-rec");
       save(); paint();
