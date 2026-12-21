@@ -770,7 +770,7 @@
 
   /* ---------- events ---------- */
   document.addEventListener("click", function (e) {
-    var t = e.target.closest("[data-act],[data-surah],[data-rec],[data-ayah],[data-goto],[data-theme-set],[data-size]");
+    var t = e.target.closest("[data-act],[data-surah],[data-rec],[data-ayah],[data-goto],[data-theme-set],[data-size],[data-target]");
     if (!t) return;
     var act = t.getAttribute("data-act");
     if (act === "toggle" || act === "resume") {
@@ -785,9 +785,10 @@
     if (act === "reciters") return go("reciters");
     if (act === "search") return go("search");
     if (act === "settings") return openSheet();
-    if (t.hasAttribute && t.hasAttribute("data-delmark")) {
+    var delEl = e.target.closest("[data-delmark]");
+    if (delEl) {
       var mm = marks();
-      delete mm[t.getAttribute("data-delmark")];
+      delete mm[delEl.getAttribute("data-delmark")];
       saveMarks(mm);
       renderMarks();
       toast("العلامة اتمسحت");
