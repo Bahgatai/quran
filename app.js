@@ -36,7 +36,7 @@
   function reciterOf(id) { return RECITERS.find(function (r) { return r.id === id; }) || RECITERS[0]; }
 
   /* ---------- state ---------- */
-  var st = { surah: 36, ayah: 1, reciter: RECITERS[0].id, rate: 1, theme: "dark", size: "m", taf: false, hist: [] };
+  var st = { surah: 36, ayah: 1, reciter: RECITERS[0].id, rate: 1, theme: "dark", size: "m", taf: false, tr: false, hist: [] };
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || "{}");
     Object.keys(saved).forEach(function (k) { if (saved[k] !== undefined && saved[k] !== null) st[k] = saved[k]; });
@@ -48,7 +48,7 @@
     try {
       localStorage.setItem(KEY, JSON.stringify({
         surah: st.surah, ayah: st.ayah, reciter: st.reciter, rate: st.rate,
-        theme: st.theme, size: st.size, taf: !!st.taf, hist: st.hist.slice(0, 6)
+        theme: st.theme, size: st.size, taf: !!st.taf, tr: !!st.tr, hist: st.hist.slice(0, 6)
       }));
     } catch (e) {}
   }
@@ -76,6 +76,19 @@
         mem[n] = arr;
         try { localStorage.setItem(ck, JSON.stringify(arr)); } catch (e) {}
         return arr;
+      });
+  }
+  var edMem = {};
+  function getEdition(n, ed) {
+    var key = ed + ":" + n;
+    if (edMem[key]) return Promise.resolve(edMem[key]);
+    return fetch(API + "/surah/" + n + "/" + ed)
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var m = {};
+        (j.data.ayahs || []).forEach(function (a, i) { m[a.numberInSurah || i + 1] = a.text; });
+        edMem[key] = m;
+        return m;
       });
   }
   var tafMem = {};
@@ -301,6 +314,7 @@
     top.innerHTML = '<button class="backbtn" data-act="home">' + ICON.back + "</button>" +
       '<div class="stitle"><b>' + esc(s.name) + "</b><span>" + esc(s.type || "") + " · " + an(s.ayahs) + " آية</span></div>" +
       '<div class="hgroup"><button class="iconbtn ' + (st.taf ? "on" : "") + '" data-act="taf" aria-label="التفسير">' + ICON.trans + "</button>" +
+      '<button class="iconbtn ' + (st.tr ? "on" : "") + '" data-act="tr" aria-label="الترجمة الإنجليزية">EN</button>' +
       '<button class="iconbtn" data-act="share" aria-label="مشاركة الآية كصورة">' + ICON.share + "</button>" +
       '<button class="iconbtn ' + (isDownloaded(st.surah, st.reciter) ? "on" : "") + '" data-act="dl" aria-label="تحميل السورة أوفلاين">' + ICON.down + "</button>" +
       '<button class="iconbtn" data-act="reciters" aria-label="القارئ">' + ICON.mic + "</button></div>";
@@ -317,7 +331,7 @@
       }).join("");
       var v = el("verses");
       if (v) { v.innerHTML = (basmala ? '<div class="basmala">' + esc(basmala) + "</div>" : "") + html; lastMark = -1; markAyah(true); }
-      if (st.taf) paintTaf();
+      if (st.taf || st.tr) paintTaf();
     }).catch(function () {
       var v = el("verses");
       if (v) v.innerHTML = '<div class="empty">تعذّر تحميل النص — جرّب تحديث الصفحة</div>';
@@ -327,6 +341,23 @@
   function paintTaf() {
     var v = el("verses");
     if (!v) return;
+    if (st.tr) {
+      getEdition(st.surah, "en.sahih").then(function (m) {
+        var nodes = v.querySelectorAll(".ayah");
+        for (var i = 0; i < nodes.length; i++) {
+          var n = +nodes[i].getAttribute("data-ayah");
+          var t = nodes[i].querySelector(".tr");
+          if (!t) continue;
+          if (m[n]) { t.textContent = m[n]; t.hidden = false; } else { t.hidden = true; }
+        }
+      }).catch(function () { toast("تعذّر تحميل الترجمة"); });
+    } else {
+      v.querySelectorAll(".tr").forEach(function (t) { t.hidden = true; });
+    }
+    if (!st.taf) {
+      v.querySelectorAll(".taf").forEach(function (t) { t.hidden = true; t.textContent = ""; });
+      return;
+    }
     getTafseer(st.surah).then(function (m) {
       var nodes = v.querySelectorAll(".ayah");
       var prev = "";
@@ -335,10 +366,9 @@
         var t = nodes[i].querySelector(".taf");
         if (!t) continue;
         var txt = m[n] || "";
-        // التفسير الميسر بيكرر نفس الشرح على آيات متتالية — نعرضه مرة واحدة
         if (txt && txt === prev) { t.hidden = true; t.textContent = ""; continue; }
-        if (st.taf && txt) { t.textContent = txt; t.hidden = false; prev = txt; }
-        else { t.hidden = true; t.textContent = ""; if (txt) prev = txt; }
+        if (txt) { t.textContent = txt; t.hidden = false; prev = txt; }
+        else { t.hidden = true; t.textContent = ""; }
       }
     }).catch(function () { toast("تعذّر تحميل التفسير"); });
   }
@@ -617,6 +647,7 @@
     if (act === "search") return go("search");
     if (act === "settings") return openSheet();
     if (act === "taf") { st.taf = !st.taf; save(); render(); if (st.taf) toast("التفسير الميسر"); return; }
+    if (act === "tr") { st.tr = !st.tr; save(); render(); toast(st.tr ? "الترجمة الإنجليزية" : "الترجمة مقفولة"); return; }
     if (act === "share") return shareAyah();
     if (act === "dl") return downloadSurah();
     if (t.hasAttribute("data-rec")) {
