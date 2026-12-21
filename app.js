@@ -58,6 +58,14 @@
     st.hist = st.hist.slice(0, 6);
   }
 
+  /* ---------- marks (إشارات وملاحظات) ---------- */
+  function marks() {
+    try { return JSON.parse(localStorage.getItem("q3:marks") || "{}"); } catch (e) { return {}; }
+  }
+  function saveMarks(m) { try { localStorage.setItem("q3:marks", JSON.stringify(m)); } catch (e) {} }
+  function markKey(s, ay) { return s + ":" + ay; }
+  function hasMark(s, ay) { return !!marks()[markKey(s, ay)]; }
+
   /* ---------- text ---------- */
   var mem = {};
   function getSurah(n) {
@@ -204,6 +212,8 @@
     if (h.indexOf("s/") === 0) return { name: "surah", n: +h.slice(2) || st.surah };
     if (h.indexOf("reciters") === 0) return { name: "reciters" };
     if (h.indexOf("surahs") === 0) return { name: "surahs" };
+    if (h.indexOf("juz") === 0) return { name: "juz" };
+    if (h.indexOf("marks") === 0) return { name: "marks" };
     if (h.indexOf("search") === 0) {
       var q = "";
       var i = h.indexOf("?q=");
@@ -227,6 +237,7 @@
     close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-width="2"/></svg>',
     trans: '<svg viewBox="0 0 24 24"><path d="M4 6h9M8.5 6v1.5c0 3-2 5.5-4.5 6.5"/><path d="M6 10.5c1.2 2 3 3.4 5 4"/><path d="M13 19l3.6-8L20 19M14.4 16.2h4.2"/></svg>',
     share: '<svg viewBox="0 0 24 24"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg>',
+    list: '<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg>',
     down: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></svg>'
   };
 
@@ -240,6 +251,8 @@
     if (r.name === "home") renderHome();
     else if (r.name === "surah") renderSurah();
     else if (r.name === "surahs") renderSurahs();
+    else if (r.name === "juz") renderJuz();
+    else if (r.name === "marks") renderMarks();
     else if (r.name === "reciters") renderReciters();
     else renderSearch(r.q);
     paint();
@@ -277,6 +290,7 @@
       '<div class="tiles">' +
         '<button class="tile" data-act="surahs">' + ICON.books + "<span>السور</span></button>" +
         '<button class="tile" data-act="reciters">' + ICON.mic + "<span>القراء</span></button>" +
+        '<button class="tile" data-act="juz">' + ICON.list + "<span>الأجزاء</span></button>" +
         '<button class="tile" data-act="search">' + ICON.search + "<span>بحث</span></button>" +
       "</div>" +
       '<div class="sechead"><h3>اقتراح النهارده</h3><span>' + esc(sg.why) + "</span></div>" +
@@ -314,6 +328,7 @@
     top.innerHTML = '<button class="backbtn" data-act="home">' + ICON.back + "</button>" +
       '<div class="stitle"><b>' + esc(s.name) + "</b><span>" + esc(s.type || "") + " · " + an(s.ayahs) + " آية</span></div>" +
       '<div class="hgroup"><button class="iconbtn ' + (st.taf ? "on" : "") + '" data-act="taf" aria-label="التفسير">' + ICON.trans + "</button>" +
+      '<button class="iconbtn ' + (hasMark(st.surah, st.ayah) ? "on" : "") + '" data-act="mark" aria-label="علامة وملاحظة">' + ICON.book + "</button>" +
       '<button class="iconbtn ' + (st.tr ? "on" : "") + '" data-act="tr" aria-label="الترجمة الإنجليزية">EN</button>' +
       '<button class="iconbtn" data-act="share" aria-label="مشاركة الآية كصورة">' + ICON.share + "</button>" +
       '<button class="iconbtn ' + (isDownloaded(st.surah, st.reciter) ? "on" : "") + '" data-act="dl" aria-label="تحميل السورة أوفلاين">' + ICON.down + "</button>" +
@@ -326,7 +341,7 @@
       var basmala = null, html = arr.map(function (a, i) {
         var t = a.text;
         if (i === 0) { var sb = stripBasmala(t); if (sb) { basmala = sb.b; t = sb.rest; } }
-        return '<button class="ayah" data-ayah="' + a.n + '"><p>' + esc(t) + '<span class="num">' + an(a.n) + "</span></p>" +
+        return '<button class="ayah' + (hasMark(st.surah, a.n) ? " marked" : "") + '" data-ayah="' + a.n + '"><p>' + esc(t) + '<span class="num">' + an(a.n) + "</span></p>" +
           '<span class="tr" hidden dir="ltr"></span><span class="taf" hidden></span></button>';
       }).join("");
       var v = el("verses");
@@ -499,6 +514,40 @@
     }
   }
 
+  function renderJuz() {
+    document.title = "الأجزاء — قرءان.com";
+    var list = window.JUZ || [];
+    top.innerHTML = '<button class="backbtn" data-act="home">' + ICON.back + "</button>" +
+      '<div class="stitle"><b>الأجزاء</b><span>' + an(list.length) + " جزءاً</span></div><span style=\"width:34px\"></span>";
+    view.innerHTML = '<div class="list">' + list.map(function (j) {
+      return '<button class="li" data-surah="' + j.s + '" data-ayah="' + j.a + '">' +
+        '<span class="num">' + an(j.n) + "</span>" +
+        '<span class="t"><b>الجزء ' + an(j.n) + "</b><span>" + esc(cleanName(j.sn)) + " · الآية " + an(j.a) + "</span></span></button>";
+    }).join("") + "</div>";
+  }
+
+  function renderMarks() {
+    document.title = "علاماتي — قرءان.com";
+    var m = marks(), keys = Object.keys(m);
+    keys.sort(function (x, y) {
+      var a1 = x.split(":"), b1 = y.split(":");
+      return (+a1[0] - +b1[0]) || (+a1[1] - +b1[1]);
+    });
+    top.innerHTML = '<button class="backbtn" data-act="home">' + ICON.back + "</button>" +
+      '<div class="stitle"><b>علاماتي وملاحظاتي</b><span>' + an(keys.length) + " علامة</span></div><span style=\"width:34px\"></span>";
+    if (!keys.length) {
+      view.innerHTML = '<div class="empty">مفيش علامات لسه.<br>افتح أي سورة ودوس أيقونة العلامة في الرأس تحط علامة وملاحظة على الآية.</div>';
+      return;
+    }
+    view.innerHTML = '<div class="list">' + keys.map(function (k) {
+      var parts = k.split(":"), s = +parts[0], ay = +parts[1], rec = m[k];
+      return '<button class="li" data-surah="' + s + '" data-ayah="' + ay + '">' +
+        '<span class="num">' + an(s) + ":" + an(ay) + "</span>" +
+        '<span class="t"><b>' + esc(cleanName(surahOf(s).name)) + "</b><span>" + esc(rec.n || "بدون ملاحظة") + "</span></span>" +
+        '<span class="m" data-delmark="' + k + '">حذف</span></button>';
+    }).join("") + "</div>";
+  }
+
   var sf = { q: "" };
   function renderSurahs() {
     document.title = "السور — قرءان.com";
@@ -629,6 +678,43 @@
   }
   function closeSheet() { el("sheet").hidden = true; }
 
+  function openNote() {
+    var s = surahOf(st.surah), k = markKey(st.surah, st.ayah), cur = marks()[k] || {};
+    var box = document.createElement("div");
+    box.className = "sheet";
+    box.id = "notesheet";
+    box.innerHTML = '<div class="sheetbox">' +
+      '<div class="sheethead"><b>علامة على ' + esc(cleanName(s.name)) + " · الآية " + an(st.ayah) + "</b>" +
+      '<button class="iconbtn" data-note-close aria-label="إغلاق">' + ICON.close + "</button></div>" +
+      '<textarea id="noteText" placeholder="ملاحظة شخصية (اختياري)…" rows="4"></textarea>' +
+      '<div class="noterow"><button class="btn-gold" data-note-save>حفظ العلامة</button>' +
+      (cur.k ? '<button class="btn-ghost" data-note-del>مسح العلامة</button>' : "") + "</div></div>";
+    document.body.appendChild(box);
+    var ta = box.querySelector("#noteText");
+    ta.value = cur.n || "";
+    ta.focus();
+    box.addEventListener("click", function (e) {
+      if (e.target === box || e.target.closest("[data-note-close]")) { box.remove(); return; }
+      if (e.target.closest("[data-note-save]")) {
+        var m = marks();
+        m[k] = { n: ta.value.trim(), t: Date.now() };
+        saveMarks(m);
+        box.remove();
+        render();
+        toast("العلامة اتحفظت");
+        return;
+      }
+      if (e.target.closest("[data-note-del]")) {
+        var m2 = marks();
+        delete m2[k];
+        saveMarks(m2);
+        box.remove();
+        render();
+        toast("العلامة اتمسحت");
+      }
+    });
+  }
+
   /* ---------- events ---------- */
   document.addEventListener("click", function (e) {
     var t = e.target.closest("[data-act],[data-surah],[data-rec],[data-ayah],[data-goto],[data-theme-set],[data-size]");
@@ -646,10 +732,21 @@
     if (act === "reciters") return go("reciters");
     if (act === "search") return go("search");
     if (act === "settings") return openSheet();
+    if (t.hasAttribute && t.hasAttribute("data-delmark")) {
+      var mm = marks();
+      delete mm[t.getAttribute("data-delmark")];
+      saveMarks(mm);
+      renderMarks();
+      toast("العلامة اتمسحت");
+      return;
+    }
     if (act === "taf") { st.taf = !st.taf; save(); render(); if (st.taf) toast("التفسير الميسر"); return; }
     if (act === "tr") { st.tr = !st.tr; save(); render(); toast(st.tr ? "الترجمة الإنجليزية" : "الترجمة مقفولة"); return; }
     if (act === "share") return shareAyah();
     if (act === "dl") return downloadSurah();
+    if (act === "mark") return openNote();
+    if (act === "juz") return go("juz");
+    if (act === "marks") return go("marks");
     if (t.hasAttribute("data-rec")) {
       st.reciter = +t.getAttribute("data-rec");
       save(); paint();
