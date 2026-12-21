@@ -205,7 +205,7 @@
     var r = route();
     if (r.name === "surah") { st.surah = r.n; st.ayah = Math.min(st.ayah, surahOf(st.surah).ayahs); }
     document.body.dataset.theme = st.theme;
-    document.body.dataset.size = st.size;
+    document.body.dataset.font = st.size;
     player.hidden = false;
     var sh = el("sheet"); if (sh) sh.hidden = true;
     if (r.name === "home") renderHome();
@@ -464,11 +464,12 @@
       playAyah(+t.getAttribute("data-ayah"), true);
       return;
     }
+    if (!t.closest("#sheet")) return;
     if (t.hasAttribute("data-theme-set")) {
       st.theme = t.getAttribute("data-theme-set"); save(); openSheet(); document.body.dataset.theme = st.theme; return;
     }
     if (t.hasAttribute("data-size")) {
-      st.size = t.getAttribute("data-size"); save(); openSheet(); document.body.dataset.size = st.size; return;
+      st.size = t.getAttribute("data-size"); save(); openSheet(); document.body.dataset.font = st.size; return;
     }
   });
 
@@ -505,19 +506,9 @@
   el("bPickReciter").addEventListener("click", function () { closeSheet(); go("reciters"); });
   window.addEventListener("hashchange", render);
 
-  /* إغلاق لوحة الإعدادات مع أي تفاعل مع المشغّل أو الآيات */
-  document.addEventListener("click", function (e) {
-    var t = e.target;
-    if (!t || !t.closest) return;
-    if (t.closest("#bPlay,#bBack,#bFwd,#bRate,[data-act='resume'],.ayah,[data-surah],[data-goto]")) {
-      var sh = el("sheet");
-      if (sh) sh.hidden = true;
-    }
-  }, false);
-
   /* ---------- init ---------- */
   document.body.dataset.theme = st.theme;
-  document.body.dataset.size = st.size;
+  document.body.dataset.font = st.size;
   if (!location.hash) location.hash = "#/";
   render();
 })();
