@@ -1,6 +1,6 @@
 /* قرءان.com — service worker: قشرة التطبيق + نص السور + الآيات المسموعة */
 var V = "quran-v2-1";
-var SHELL = ["./", "./index.html", "./app.css", "./app.js", "./data.js", "./ayat.js", "./sources.js", "./icon.svg", "./manifest.webmanifest"];
+var SHELL = ["./", "./index.html", "./app.css", "./app.js", "./data.js", "./ayat.js", "./juz.js", "./sources.js", "./icon.svg", "./manifest.webmanifest"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(V).then(function (c) {
