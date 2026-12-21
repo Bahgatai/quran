@@ -213,7 +213,8 @@
     clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.2l2.6 1.6"/></svg>',
     close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-width="2"/></svg>',
     trans: '<svg viewBox="0 0 24 24"><path d="M4 6h9M8.5 6v1.5c0 3-2 5.5-4.5 6.5"/><path d="M6 10.5c1.2 2 3 3.4 5 4"/><path d="M13 19l3.6-8L20 19M14.4 16.2h4.2"/></svg>',
-    share: '<svg viewBox="0 0 24 24"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg>'
+    share: '<svg viewBox="0 0 24 24"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/></svg>',
+    down: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></svg>'
   };
 
   function render() {
@@ -276,6 +277,15 @@
           '<span class="rinfo"><b>' + esc(q.name) + "</b><span>" + an(q.ayahs) + " آية · " + esc(q.type || "") + "</span></span>" +
           '<span class="rdur">استمع</span></button>';
       }).join("") + "</div>" +
+      (function () {
+        var list = window.AYAT_DAY || [];
+        if (!list.length) return "";
+        var d0 = new Date(), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 86400000);
+        var v = list[doy % list.length];
+        return '<div class="sechead"><h3>آية اليوم</h3><span>' + esc(cleanName(surahOf(v.s).name)) + " · " + an(v.a) + "</span></div>" +
+          '<div class="ayahday"><p>' + esc(v.t) + '</p>' +
+          '<button class="mini" data-surah="' + v.s + '" data-ayah="' + v.a + '">استمع من هنا</button></div>';
+      })() +
       (hist.length ? '<div class="sechead"><h3>آخر ما استمعت</h3></div><div class="rows">' + hist.map(function (h) {
         var rs = surahOf(h.s);
         return '<button class="row" data-surah="' + h.s + '" data-ayah="' + h.a + '"><span class="rp">' + ICON.play + "</span>" +
@@ -292,6 +302,7 @@
       '<div class="stitle"><b>' + esc(s.name) + "</b><span>" + esc(s.type || "") + " · " + an(s.ayahs) + " آية</span></div>" +
       '<div class="hgroup"><button class="iconbtn ' + (st.taf ? "on" : "") + '" data-act="taf" aria-label="التفسير">' + ICON.trans + "</button>" +
       '<button class="iconbtn" data-act="share" aria-label="مشاركة الآية كصورة">' + ICON.share + "</button>" +
+      '<button class="iconbtn ' + (isDownloaded(st.surah, st.reciter) ? "on" : "") + '" data-act="dl" aria-label="تحميل السورة أوفلاين">' + ICON.down + "</button>" +
       '<button class="iconbtn" data-act="reciters" aria-label="القارئ">' + ICON.mic + "</button></div>";
     view.innerHTML = '<div class="hint">اضغط أي آية تبدأ التلاوة منها</div><div class="verses" id="verses"><div class="loading"><div class="spin"></div><span>بيحمّل النص…</span></div></div>';
 
@@ -343,6 +354,48 @@
     return lines;
   }
 
+  function dlKey(surah, rec) { return "dl:" + surah + ":" + rec; }
+  function isDownloaded(surah, rec) {
+    try { return !!JSON.parse(localStorage.getItem("q3:dl") || "{}")[dlKey(surah, rec)]; } catch (e) { return false; }
+  }
+  function markDownloaded(surah, rec) {
+    try {
+      var d = JSON.parse(localStorage.getItem("q3:dl") || "{}");
+      d[dlKey(surah, rec)] = Date.now();
+      localStorage.setItem("q3:dl", JSON.stringify(d));
+    } catch (e) {}
+  }
+  var dlBusy = false;
+  function downloadSurah() {
+    if (dlBusy) { toast("فيه تحميل شغال دلوقتي"); return; }
+    if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller) {
+      toast("التخزين الأوفلاين مش جاهز — جرّب بعد تحديث الصفحة");
+      return;
+    }
+    var rec = reciterOf(st.reciter), s = surahOf(st.surah), n = s.ayahs;
+    var done = 0, fail = 0, next = 1;
+    dlBusy = true;
+    toast("بنزّل " + cleanName(s.name) + "… 0%");
+    function worker() {
+      if (next > n) return Promise.resolve();
+      var i = next++;
+      return fetch(urlFor(rec, st.surah, i), { cache: "reload" }).then(function (r) {
+        if (r.ok) done++; else fail++;
+      }).catch(function () { fail++; }).then(function () {
+        if ((done + fail) % 6 === 0) toast("بنزّل " + cleanName(s.name) + "… " + Math.round(((done + fail) / n) * 100) + "%");
+        return worker();
+      });
+    }
+    var pool = [];
+    for (var k = 0; k < 4; k++) pool.push(worker());
+    Promise.all(pool).then(function () {
+      dlBusy = false;
+      if (fail === 0) { markDownloaded(st.surah, rec.id); toast("السورة بقت متاحة أوفلاين · " + an(done) + " آية"); }
+      else toast("نزل " + an(done) + " من " + an(n) + " — في " + an(fail) + " فشلت، جرّب تاني");
+      paint();
+    });
+  }
+
   function shareAyah() {
     var s = surahOf(st.surah), num = st.ayah;
     ensureAyahs().then(function (arr) {
@@ -352,7 +405,7 @@
       var sb = stripBasmala(text);
       if (sb) text = sb.rest;
       return document.fonts.ready.then(function () {
-        var W = 1080, H = 1350;
+        var W = 1080, H = 1080;
         var c = document.createElement("canvas");
         c.width = W; c.height = H;
         var x = c.getContext("2d");
@@ -360,24 +413,24 @@
         x.strokeStyle = "#c9a227"; x.lineWidth = 5; x.strokeRect(46, 46, W - 92, H - 92);
         x.strokeStyle = "rgba(201,162,39,.35)"; x.lineWidth = 1; x.strokeRect(64, 64, W - 128, H - 128);
         x.direction = "rtl"; x.textAlign = "center";
-        var size = 86, lh, lines;
+        var size = 100, lh, lines;
         for (;;) {
           x.font = size + "px 'Amiri Quran','Amiri',serif";
-          lh = size * 1.9;
-          lines = wrap(x, text, W - 220);
-          if (lines.length * lh <= 700 || size <= 34) break;
+          lh = size * 1.85;
+          lines = wrap(x, text, W - 190);
+          if (lines.length * lh <= 560 || size <= 38) break;
           size -= 4;
         }
         var blockH = lines.length * lh;
-        var top = Math.round((H - 260 - blockH) / 2 + size * 0.85) + 40;
+        var top = Math.round((H - 220 - blockH) / 2 + size * 0.82) + 30;
         x.fillStyle = "#12251b";
         for (var i = 0; i < lines.length; i++) x.fillText(lines[i], W / 2, top + i * lh);
         x.fillStyle = "#c9a227";
         x.font = "500 40px 'Amiri','Tajawal',serif";
-        x.fillText("سورة " + cleanName(s.name) + " · الآية " + an(num), W / 2, H - 220);
+        x.fillText("سورة " + cleanName(s.name) + " · الآية " + an(num), W / 2, H - 190);
         x.fillStyle = "#7d8a80";
         x.font = "500 30px 'Tajawal',sans-serif";
-        x.fillText("قرءان.com", W / 2, H - 140);
+        x.fillText("قرءان.com", W / 2, H - 118);
         c.toBlob(function (blob) {
           if (!blob) { toast("تعذّر إنشاء الصورة"); return; }
           var file = null;
@@ -565,6 +618,7 @@
     if (act === "settings") return openSheet();
     if (act === "taf") { st.taf = !st.taf; save(); render(); if (st.taf) toast("التفسير الميسر"); return; }
     if (act === "share") return shareAyah();
+    if (act === "dl") return downloadSurah();
     if (t.hasAttribute("data-rec")) {
       st.reciter = +t.getAttribute("data-rec");
       save(); paint();
