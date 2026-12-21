@@ -567,16 +567,21 @@
     }
   }
 
+  var jzTab = "juz";
   function renderJuz() {
-    document.title = "الأجزاء — قرءان.com";
-    var list = window.JUZ || [];
+    document.title = "الأجزاء والأحزاب — قرءان.com";
+    var juz = window.JUZ || [], hizb = window.HIZB || [];
+    var list = jzTab === "juz" ? juz : hizb;
     top.innerHTML = '<button class="backbtn" data-act="home">' + ICON.back + "</button>" +
-      '<div class="stitle"><b>الأجزاء</b><span>' + an(list.length) + " جزءاً</span></div><span style=\"width:34px\"></span>";
-    view.innerHTML = '<div class="list">' + list.map(function (j) {
-      return '<button class="li" data-surah="' + j.s + '" data-ayah="' + j.a + '">' +
-        '<span class="num">' + an(j.n) + "</span>" +
-        '<span class="t"><b>الجزء ' + an(j.n) + "</b><span>" + esc(cleanName(j.sn)) + " · الآية " + an(j.a) + "</span></span></button>";
-    }).join("") + "</div>";
+      '<div class="stitle"><b>' + (jzTab === "juz" ? "الأجزاء" : "الأحزاب") + "</b><span>" + an(list.length) + "</span></div><span style=\"width:34px\"></span>";
+    view.innerHTML =
+      '<div class="seg segwide" id="jzseg"><button data-jz="juz" class="' + (jzTab === "juz" ? "on" : "") + '">الأجزاء (٣٠)</button>' +
+      '<button data-jz="hizb" class="' + (jzTab === "hizb" ? "on" : "") + '">الأحزاب (٦٠)</button></div>' +
+      '<div class="list">' + list.map(function (j) {
+        return '<button class="li" data-surah="' + j.s + '" data-ayah="' + j.a + '">' +
+          '<span class="num">' + an(j.n) + "</span>" +
+          '<span class="t"><b>' + (jzTab === "juz" ? "الجزء " : "الحزب ") + an(j.n) + "</b><span>" + esc(cleanName(j.sn)) + " · الآية " + an(j.a) + "</span></span></button>";
+      }).join("") + "</div>";
   }
 
   function renderMarks() {
@@ -770,7 +775,7 @@
 
   /* ---------- events ---------- */
   document.addEventListener("click", function (e) {
-    var t = e.target.closest("[data-act],[data-surah],[data-rec],[data-ayah],[data-goto],[data-theme-set],[data-size],[data-target]");
+    var t = e.target.closest("[data-act],[data-surah],[data-rec],[data-ayah],[data-goto],[data-theme-set],[data-size],[data-target],[data-jz]");
     if (!t) return;
     var act = t.getAttribute("data-act");
     if (act === "toggle" || act === "resume") {
@@ -807,6 +812,7 @@
       return;
     }
     if (act === "juz") return go("juz");
+    if (t.hasAttribute && t.hasAttribute("data-jz")) { jzTab = t.getAttribute("data-jz"); renderJuz(); return; }
     if (act === "marks") return go("marks");
     if (t.hasAttribute("data-rec")) {
       st.reciter = +t.getAttribute("data-rec");
