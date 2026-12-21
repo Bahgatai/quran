@@ -327,7 +327,7 @@
         var t = a.text;
         if (i === 0) { var sb = stripBasmala(t); if (sb) { basmala = sb.b; t = sb.rest; } }
         return '<button class="ayah" data-ayah="' + a.n + '"><p>' + esc(t) + '<span class="num">' + an(a.n) + "</span></p>" +
-          '<span class="taf" hidden></span></button>';
+          '<span class="tr" hidden dir="ltr"></span><span class="taf" hidden></span></button>';
       }).join("");
       var v = el("verses");
       if (v) { v.innerHTML = (basmala ? '<div class="basmala">' + esc(basmala) + "</div>" : "") + html; lastMark = -1; markAyah(true); }
