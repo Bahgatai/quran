@@ -36,7 +36,7 @@
   function reciterOf(id) { return RECITERS.find(function (r) { return r.id === id; }) || RECITERS[0]; }
 
   /* ---------- state ---------- */
-  var st = { surah: 36, ayah: 1, reciter: RECITERS[0].id, rate: 1, theme: "dark", size: "m", taf: false, tr: false, hist: [] };
+  var st = { surah: 36, ayah: 1, reciter: RECITERS[0].id, rate: 1, theme: "dark", size: "m", taf: false, tr: false, target: 20, rem: "", hist: [] };
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || "{}");
     Object.keys(saved).forEach(function (k) { if (saved[k] !== undefined && saved[k] !== null) st[k] = saved[k]; });
@@ -48,7 +48,7 @@
     try {
       localStorage.setItem(KEY, JSON.stringify({
         surah: st.surah, ayah: st.ayah, reciter: st.reciter, rate: st.rate,
-        theme: st.theme, size: st.size, taf: !!st.taf, tr: !!st.tr, hist: st.hist.slice(0, 6)
+        theme: st.theme, size: st.size, taf: !!st.taf, tr: !!st.tr, target: +st.target || 20, rem: st.rem || "", hist: st.hist.slice(0, 6)
       }));
     } catch (e) {}
   }
@@ -56,6 +56,47 @@
     st.hist = st.hist.filter(function (h) { return h.s !== st.surah; });
     st.hist.unshift({ s: st.surah, a: st.ayah, r: st.reciter, t: Date.now() });
     st.hist = st.hist.slice(0, 6);
+  }
+
+  /* ---------- ورد يومي وختمة ---------- */
+  var TOTAL_AYAT = 6236;
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function wird() {
+    var w = {};
+    try { w = JSON.parse(localStorage.getItem("q3:wird") || "{}"); } catch (e) {}
+    if (w.date !== todayStr()) w = { date: todayStr(), n: 0 };
+    if (!w.total) w.total = 0;
+    return w;
+  }
+  function saveWird(w) { try { localStorage.setItem("q3:wird", JSON.stringify(w)); } catch (e) {} }
+  function bumpWird() {
+    var w = wird();
+    w.n = (w.n || 0) + 1;
+    w.total = (w.total || 0) + 1;
+    saveWird(w);
+  }
+  function target() { return +st.target || 20; }
+
+  /* ---------- تذكير يومي ---------- */
+  function reminderDue() {
+    if (!st.rem) return false;
+    var now = new Date();
+    var hm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+    if (hm < st.rem) return false;
+    try { return JSON.parse(localStorage.getItem("q3:remDone") || "\"\"") !== todayStr(); } catch (e) { return true; }
+  }
+  function fireReminder() {
+    var w = wird();
+    if (w.n >= target()) return;
+    var msg = "وردك النهارده فاضل منه " + an(Math.max(0, target() - w.n)) + " آية — افتح قرءان.com واقرأ شوية";
+    toast(msg);
+    try { localStorage.setItem("q3:remDone", JSON.stringify(todayStr())); } catch (e) {}
+    if ("Notification" in window && Notification.permission === "granted") {
+      try { new Notification("قرءان.com", { body: msg, icon: "icon-192.png" }); } catch (e) {}
+    }
   }
 
   /* ---------- marks (إشارات وملاحظات) ---------- */
@@ -180,6 +221,7 @@
   }
 
   audio.addEventListener("ended", function () {
+    bumpWird();
     if (st.ayah < total()) { playAyah(st.ayah + 1, true); }
     else { wantPlay = false; paint(); toast("خلصت السورة — تقبّل الله"); }
   });
@@ -293,6 +335,17 @@
         '<button class="tile" data-act="juz">' + ICON.list + "<span>الأجزاء</span></button>" +
         '<button class="tile" data-act="search">' + ICON.search + "<span>بحث</span></button>" +
       "</div>" +
+      (function () {
+        var w = wird(), t = target();
+        var pct = Math.min(100, Math.round((w.n / t) * 100));
+        var kh = Math.min(100, (w.total / TOTAL_AYAT) * 100);
+        return '<div class="wird">' +
+          '<div class="wrow"><span>وردك النهارده</span><b>' + an(w.n) + " / " + an(t) + " آية</b></div>" +
+          '<div class="wbar"><i style="width:' + pct + '%"></i></div>' +
+          '<div class="wrow small"><span>ختمة: ' + an(Math.floor(kh)) + "% · " + an(w.total) + " آية من " + an(TOTAL_AYAT) + "</span>" +
+          '<span>' + (w.n >= t ? "تم ورد النهارده" : "فاضل " + an(t - w.n)) + "</span></div>" +
+          "</div>";
+      })() +
       '<div class="sechead"><h3>اقتراح النهارده</h3><span>' + esc(sg.why) + "</span></div>" +
       '<div class="rows"><button class="row" data-surah="' + sg.n + '" data-ayah="1"><span class="rp">' + ICON.play + "</span>" +
         '<span class="rinfo"><b>' + esc(sgS.name) + "</b><span>" + an(sgS.ayahs) + " آية · " + esc(sgS.type || "") + "</span></span>" +
@@ -745,6 +798,13 @@
     if (act === "share") return shareAyah();
     if (act === "dl") return downloadSurah();
     if (act === "mark") return openNote();
+    if (t.hasAttribute && t.hasAttribute("data-target")) {
+      st.target = +t.getAttribute("data-target");
+      save();
+      render();
+      toast("وردك اليومي: " + an(st.target) + " آية");
+      return;
+    }
     if (act === "juz") return go("juz");
     if (act === "marks") return go("marks");
     if (t.hasAttribute("data-rec")) {
@@ -810,6 +870,23 @@
     var n = Math.max(1, Math.min(total(), Math.round(frac * total()) || 1));
     playAyah(n, !audio.paused);
   });
+  var remInput = el("remTime");
+  if (remInput) {
+    remInput.value = st.rem || "";
+    remInput.addEventListener("change", function () {
+      st.rem = remInput.value || "";
+      save();
+      if (st.rem && "Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().then(function (p) {
+          toast(p === "granted" ? "التذكير شغال — هنبّهك وانت فاتح الموقع" : "هينبّهك جوه الموقع بس (الإشعارات مرفوضة)");
+        }).catch(function () {});
+      } else if (st.rem) {
+        toast("التذكير الساعة " + st.rem);
+      }
+    });
+  }
+  var bm = el("bMarks");
+  if (bm) bm.addEventListener("click", function () { closeSheet(); go("marks"); });
   el("bSheetClose").addEventListener("click", closeSheet);
   el("sheet").addEventListener("click", function (e) { if (e.target === el("sheet")) closeSheet(); });
   el("bPickReciter").addEventListener("click", function () { closeSheet(); go("reciters"); });
@@ -818,6 +895,8 @@
   /* ---------- init ---------- */
   document.body.dataset.theme = st.theme;
   document.body.dataset.font = st.size;
+  setInterval(function () { if (reminderDue()) fireReminder(); }, 60000);
+  setTimeout(function () { if (reminderDue()) fireReminder(); }, 4000);
   if (!location.hash) location.hash = "#/";
   render();
 })();
