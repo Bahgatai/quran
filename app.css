@@ -101,6 +101,9 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .ayah.on{background:var(--on);border-color:var(--gold-line)}
 .ayah.on p{color:var(--fg)}
 .ayah.on .num{background:var(--gold);color:#0c1712;border-color:transparent}
+.ayah .tr{display:block;font-family:'Tajawal',system-ui,sans-serif;font-size:13px;line-height:1.8;color:var(--mfg);margin-top:8px;text-align:center;direction:ltr}
+.ayah .tr[hidden]{display:none}
+.iconbtn[data-act="tr"]{font-size:11px;font-weight:700;letter-spacing:.3px}
 .ayah .taf{display:block;font-family:'Tajawal',sans-serif;font-size:13px;line-height:1.95;color:var(--mfg);margin-top:10px;text-align:right;border-top:1px solid var(--line);padding-top:9px}
 .ayah.on .taf{color:var(--fg)}
 .ayah .taf[hidden]{display:none;border:0;margin:0;padding:0}
