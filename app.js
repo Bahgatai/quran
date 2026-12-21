@@ -360,16 +360,16 @@
         x.strokeStyle = "#c9a227"; x.lineWidth = 5; x.strokeRect(46, 46, W - 92, H - 92);
         x.strokeStyle = "rgba(201,162,39,.35)"; x.lineWidth = 1; x.strokeRect(64, 64, W - 128, H - 128);
         x.direction = "rtl"; x.textAlign = "center";
-        var size = 68, lh, lines;
+        var size = 86, lh, lines;
         for (;;) {
           x.font = size + "px 'Amiri Quran','Amiri',serif";
-          lh = size * 1.95;
-          lines = wrap(x, text, W - 240);
-          if (lines.length * lh <= 820 || size <= 34) break;
+          lh = size * 1.9;
+          lines = wrap(x, text, W - 220);
+          if (lines.length * lh <= 700 || size <= 34) break;
           size -= 4;
         }
         var blockH = lines.length * lh;
-        var top = 150 + Math.max(0, (830 - blockH) / 2) + size * 0.8;
+        var top = Math.round((H - 260 - blockH) / 2 + size * 0.85) + 40;
         x.fillStyle = "#12251b";
         for (var i = 0; i < lines.length; i++) x.fillText(lines[i], W / 2, top + i * lh);
         x.fillStyle = "#c9a227";
