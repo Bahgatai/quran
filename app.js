@@ -269,6 +269,13 @@
       '<div class="rows"><button class="row" data-surah="' + sg.n + '" data-ayah="1"><span class="rp">' + ICON.play + "</span>" +
         '<span class="rinfo"><b>' + esc(sgS.name) + "</b><span>" + an(sgS.ayahs) + " آية · " + esc(sgS.type || "") + "</span></span>" +
         '<span class="rdur">استمع</span></button></div>' +
+      '<div class="sechead"><h3>سور مختارة</h3></div><div class="rows">' +
+      [36, 55, 67].filter(function (n) { return n !== sg.n && n !== st.surah; }).map(function (n) {
+        var q = surahOf(n);
+        return '<button class="row" data-surah="' + n + '" data-ayah="1"><span class="rp">' + ICON.play + "</span>" +
+          '<span class="rinfo"><b>' + esc(q.name) + "</b><span>" + an(q.ayahs) + " آية · " + esc(q.type || "") + "</span></span>" +
+          '<span class="rdur">استمع</span></button>';
+      }).join("") + "</div>" +
       (hist.length ? '<div class="sechead"><h3>آخر ما استمعت</h3></div><div class="rows">' + hist.map(function (h) {
         var rs = surahOf(h.s);
         return '<button class="row" data-surah="' + h.s + '" data-ayah="' + h.a + '"><span class="rp">' + ICON.play + "</span>" +
@@ -349,14 +356,16 @@
         x.strokeStyle = "#c9a227"; x.lineWidth = 5; x.strokeRect(46, 46, W - 92, H - 92);
         x.strokeStyle = "rgba(201,162,39,.35)"; x.lineWidth = 1; x.strokeRect(64, 64, W - 128, H - 128);
         x.direction = "rtl"; x.textAlign = "center";
-        var size = 54, lh = 104, lines;
+        var size = 68, lh, lines;
         for (;;) {
           x.font = size + "px 'Amiri Quran','Amiri',serif";
-          lines = wrap(x, text, W - 220);
-          if (lines.length * lh <= 780 || size <= 30) break;
-          size -= 4; lh = size * 1.9;
+          lh = size * 1.95;
+          lines = wrap(x, text, W - 240);
+          if (lines.length * lh <= 820 || size <= 34) break;
+          size -= 4;
         }
-        var top = 150 + Math.max(0, (760 - lines.length * lh) / 2);
+        var blockH = lines.length * lh;
+        var top = 150 + Math.max(0, (830 - blockH) / 2) + size * 0.8;
         x.fillStyle = "#12251b";
         for (var i = 0; i < lines.length; i++) x.fillText(lines[i], W / 2, top + i * lh);
         x.fillStyle = "#c9a227";
